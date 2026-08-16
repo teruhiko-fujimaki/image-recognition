@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画像認識アプリ（部品判定）</title>
+<style>
+  :root {
+    --bg: #fdf3f8;
+    --panel: #ffffff;
+    --panel-2: #f6f2ff;
+    --accent: #8b91f5;
+    --accent-2: #f5a8d0;
+    --link: #6a63e0;
+    --text: #4b4358;
+    --muted: #7d7690;
+    --border: #ecdff5;
+    --danger: #ff9eb1;
+    --danger-bg: rgba(255, 158, 177, 0.16);
+    --danger-text: #d94f74;
+    --ok: #86e0b3;
+    --ok-bg: rgba(134, 224, 179, 0.18);
+    --ok-text: #2f9d67;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(160deg, #fdf3f8 0%, #f3f0ff 45%, #eef7fb 100%);
+    color: var(--text);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px 20px 60px;
+  }
+
+  header {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 6px 24px rgba(180, 160, 220, 0.14);
+  }
+
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 1.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  header p.lead {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+
+  .key-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .key-row label {
+    font-size: 0.85rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .key-input-wrap {
+    position: relative;
+    flex: 1 1 260px;
+    min-width: 200px;
+  }
+
+  #apiKey {
+    width: 100%;
+    padding: 10px 40px 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  #apiKey:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  #toggleKey {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    padding: 4px 8px;
+  }
+
+  #toggleKey:hover { color: var(--text); }
+
+  .key-note {
+    margin: 10px 0 0;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    min-height: 320px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 6px 24px rgba(180, 160, 220, 0.12);
+  }
+
+  .panel-head-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .panel h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    color: var(--text);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+
+  .panel p.desc {
+    margin: 0 0 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .ref-count {
+    margin: 0 0 14px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .dropzone {
+    flex: 1;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+    overflow: hidden;
+    min-height: 200px;
+  }
+
+  .dropzone:hover,
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: rgba(139, 145, 245, 0.08);
+  }
+
+  .dropzone .icon {
+    font-size: 2rem;
+    margin-bottom: 8px;
+    opacity: 0.8;
+  }
+
+  .dropzone .hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .dropzone .hint small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+  }
+
+  .dropzone img.preview {
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 10px;
+    display: none;
+    object-fit: contain;
+  }
+
+  input[type="file"] { display: none; }
+
+  .clear-link {
+    align-self: flex-end;
+    margin-top: 10px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+
+  .clear-link:hover { color: var(--text); }
+
+  /* 基準画像グリッド（複数枚登録） */
+  .ref-dropzone {
+    cursor: default;
+    padding: 14px;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .ref-dropzone.empty {
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ref-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .ref-tile {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel-2);
+  }
+
+  .ref-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .ref-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(75, 67, 88, 0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    line-height: 20px;
+    text-align: center;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .ref-remove:hover { background: var(--danger-text); }
+
+  .ref-add-tile {
+    aspect-ratio: 1 / 1;
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+
+  .ref-add-tile:hover {
+    border-color: var(--accent);
+    background: rgba(139, 145, 245, 0.08);
+    color: var(--accent);
+  }
+
+  .judge-row {
+    display: flex;
+    justify-content: center;
+    margin: 22px 0;
+  }
+
+  button.primary {
+    padding: 14px 40px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #3d3563;
+    font-weight: 700;
+    font-size: 0.98rem;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    box-shadow: 0 6px 18px rgba(139, 145, 245, 0.35);
+  }
+
+  button.primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  button.primary:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  /* 下側：判定結果 */
+  .result-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    min-height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    transition: border-color 0.2s, background 0.2s;
+    box-shadow: 0 6px 24px rgba(180, 160, 220, 0.12);
+  }
+
+  .result-panel.is-match {
+    border-color: var(--ok);
+    background: var(--ok-bg);
+  }
+
+  .result-panel.not-match {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+
+  .result-headline {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin: 0 0 8px;
+  }
+
+  .result-headline.is-match { color: var(--ok-text); }
+  .result-headline.not-match { color: var(--danger-text); }
+
+  .result-sub {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 8px;
+  }
+
+  .result-reason {
+    color: var(--text);
+    font-size: 0.92rem;
+    line-height: 1.7;
+    max-width: 640px;
+  }
+
+  .result-placeholder {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .result-error {
+    color: var(--danger-text);
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  .spinner {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 24px;
+  }
+
+  footer a { color: var(--link); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>画像認識アプリ（部品判定）</h1>
+    <p class="lead">「該当部品」の基準画像を複数登録し、判定したい画像がその部品と一致するかどうかをAI（Claude）に判定してもらいます。</p>
+
+    <div class="key-row">
+      <label for="apiKey">Claude APIキー</label>
+      <div class="key-input-wrap">
+        <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+        <button type="button" id="toggleKey">表示</button>
+      </div>
+    </div>
+    <p class="key-note">
+      APIキーはこの端末のブラウザ上でのみ使用され、Anthropic社のAPIへ直接送信されます。
+      サーバーへの保存・送信は一切行われず、ページを再読み込みすると入力内容は消去されます。
+      キーは <a href="https://console.anthropic.com/" target="_blank" rel="noopener" style="color:var(--link)">Anthropic Console</a> から取得できます。
+    </p>
+  </header>
+
+  <main>
+    <section class="panel" id="targetPanel">
+      <h2>判定したい画像</h2>
+      <p class="desc">該当部品かどうかを判定したい画像を入れてください。</p>
+      <div class="dropzone" id="targetDropzone">
+        <img class="preview" id="targetPreview" alt="判定対象画像のプレビュー">
+        <div class="hint-block" id="targetHint">
+          <div class="icon">🖼️</div>
+          <div class="hint">
+            クリックまたはドラッグ&ドロップで画像を選択
+            <small>JPEG / PNG / GIF / WebP（5MBまで）</small>
+          </div>
+        </div>
+        <input type="file" id="targetInput" accept="image/png, image/jpeg, image/gif, image/webp">
+      </div>
+      <button type="button" class="clear-link" id="targetClear">クリア</button>
+    </section>
+
+    <section class="panel" id="refPanel">
+      <div class="panel-head-row">
+        <h2>基準となる部品の画像</h2>
+      </div>
+      <p class="desc">あなたが「これが該当部品だ」と定義する画像を、最大10枚まで登録してください。複数の角度・状態の画像を登録すると判定精度が上がります。</p>
+      <div class="dropzone ref-dropzone empty" id="refDropzone">
+        <div class="hint-block" id="refHint">
+          <div class="icon">🔩</div>
+          <div class="hint">
+            クリックまたはドラッグ&ドロップで画像を選択（複数可）
+            <small>JPEG / PNG / GIF / WebP（1枚5MBまで・最大10枚）</small>
+          </div>
+        </div>
+        <div class="ref-grid" id="refGrid" style="display:none;"></div>
+        <input type="file" id="refInput" accept="image/png, image/jpeg, image/gif, image/webp" multiple>
+      </div>
+      <p class="ref-count" id="refCount">登録数: 0 / 10枚</p>
+    </section>
+  </main>
+
+  <div class="judge-row">
+    <button type="button" class="primary" id="judgeBtn" disabled>判定する</button>
+  </div>
+
+  <section class="result-panel" id="resultPanel">
+    <p class="result-placeholder" id="resultContent">
+      左に判定したい画像、右に基準となる部品の画像（1枚以上）を入れてから「判定する」ボタンを押してください。
+    </p>
+  </section>
+
+  <footer>
+    保存機能はありません。個人情報の入力欄もありません。ソースコードは自由に閲覧・改変できます。
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- 状態はすべてメモリ上のみ。localStorage等は使用しない ----
+  var state = {
+    target: null, // { base64, mimeType }
+    refs: []       // [{ id, base64, mimeType }]
+  };
+  var refIdCounter = 0;
+
+  var apiKeyInput = document.getElementById("apiKey");
+  var toggleKeyBtn = document.getElementById("toggleKey");
+  var judgeBtn = document.getElementById("judgeBtn");
+  var resultPanel = document.getElementById("resultPanel");
+  var resultContent = document.getElementById("resultContent");
+  var refCountLabel = document.getElementById("refCount");
+
+  var MODEL = "claude-sonnet-5"; // 必要に応じて claude-opus-5 / claude-haiku-4-5-20251001 などに変更可能
+  var MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+  var MAX_REF_IMAGES = 10;
+  var ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+  // ---- APIキー表示切り替え ----
+  toggleKeyBtn.addEventListener("click", function () {
+    var isHidden = apiKeyInput.type === "password";
+    apiKeyInput.type = isHidden ? "text" : "password";
+    toggleKeyBtn.textContent = isHidden ? "隠す" : "表示";
+  });
+
+  apiKeyInput.addEventListener("input", updateButtonState);
+
+  // ================= 判定対象画像（単一） =================
+  (function setupTargetDropzone() {
+    var dropzone = document.getElementById("targetDropzone");
+    var input = document.getElementById("targetInput");
+    var preview = document.getElementById("targetPreview");
+    var hint = document.getElementById("targetHint");
+    var clearBtn = document.getElementById("targetClear");
+
+    dropzone.addEventListener("click", function () { input.click(); });
+
+    input.addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
+    });
+    dropzone.addEventListener("drop", function (e) {
+      var files = e.dataTransfer.files;
+      if (files && files[0]) handleFile(files[0]);
+    });
+
+    clearBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      state.target = null;
+      input.value = "";
+      preview.src = "";
+      preview.style.display = "none";
+      hint.style.display = "flex";
+      resetResult();
+      updateButtonState();
+    });
+
+    function handleFile(file) {
+      resetResult();
+      if (ALLOWED_TYPES.indexOf(file.type) === -1) {
+        showError("対応していないファイル形式です。JPEG / PNG / GIF / WebP の画像を選択してください。");
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        showError("ファイルサイズが大きすぎます（5MBまで）。別の画像を選択してください。");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var dataUrl = e.target.result;
+        state.target = { base64: dataUrl.split(",")[1], mimeType: file.type };
+        preview.src = dataUrl;
+        preview.style.display = "block";
+        hint.style.display = "none";
+        updateButtonState();
+      };
+      reader.onerror = function () {
+        showError("画像の読み込みに失敗しました。別のファイルをお試しください。");
+      };
+      reader.readAsDataURL(file);
+    }
+  })();
+
+  // ================= 基準となる部品画像（複数・最大10枚） =================
+  (function setupRefDropzone() {
+    var dropzone = document.getElementById("refDropzone");
+    var input = document.getElementById("refInput");
+    var hint = document.getElementById("refHint");
+    var grid = document.getElementById("refGrid");
+
+    dropzone.addEventListener("click", function (e) {
+      // グリッド内の削除ボタン等のクリックはここまで伝播しない想定
+      input.click();
+    });
+
+    input.addEventListener("change", function (e) {
+      if (e.target.files && e.target.files.length) {
+        addFiles(e.target.files);
+        input.value = "";
+      }
+    });
+
+    ["dragenter", "dragover"].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault(); e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
+    });
+    dropzone.addEventListener("drop", function (e) {
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        addFiles(e.dataTransfer.files);
+      }
+    });
+
+    function addFiles(fileList) {
+      resetResult();
+      var files = Array.prototype.slice.call(fileList);
+      var remaining = MAX_REF_IMAGES - state.refs.length;
+
+      if (remaining <= 0) {
+        showError("基準画像は最大10枚までです。不要な画像を削除してから追加してください。");
+        return;
+      }
+
+      var overflow = files.length > remaining;
+      files = files.slice(0, remaining);
+
+      var pending = files.length;
+      if (pending === 0) { return; }
+
+      files.forEach(function (file) {
+        if (ALLOWED_TYPES.indexOf(file.type) === -1) {
+          showError("対応していないファイル形式が含まれていました。JPEG / PNG / GIF / WebP のみ登録できます。");
+          pending--; checkDone();
+          return;
+        }
+        if (file.size > MAX_FILE_SIZE) {
+          showError("5MBを超える画像が含まれていたためスキップしました。");
+          pending--; checkDone();
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var dataUrl = e.target.result;
+          state.refs.push({
+            id: ++refIdCounter,
+            base64: dataUrl.split(",")[1],
+            mimeType: file.type
+          });
+          pending--; checkDone();
+        };
+        reader.onerror = function () {
+          pending--; checkDone();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      function checkDone() {
+        if (pending <= 0) {
+          renderRefGrid();
+          updateButtonState();
+          if (overflow) {
+            showError("基準画像は最大10枚までのため、一部の画像は登録されませんでした。");
+          }
+        }
+      }
+    }
+
+    function removeRef(id) {
+      state.refs = state.refs.filter(function (r) { return r.id !== id; });
+      renderRefGrid();
+      resetResult();
+      updateButtonState();
+    }
+
+    function renderRefGrid() {
+      grid.innerHTML = "";
+
+      state.refs.forEach(function (ref) {
+        var tile = document.createElement("div");
+        tile.className = "ref-tile";
+
+        var img = document.createElement("img");
+        img.src = "data:" + ref.mimeType + ";base64," + ref.base64;
+        img.alt = "基準画像";
+        tile.appendChild(img);
+
+        var removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "ref-remove";
+        removeBtn.textContent = "×";
+        removeBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          removeRef(ref.id);
+        });
+        tile.appendChild(removeBtn);
+
+        grid.appendChild(tile);
+      });
+
+      if (state.refs.length < MAX_REF_IMAGES) {
+        var addTile = document.createElement("div");
+        addTile.className = "ref-add-tile";
+        addTile.textContent = "＋";
+        addTile.addEventListener("click", function (e) {
+          e.stopPropagation();
+          input.click();
+        });
+        grid.appendChild(addTile);
+      }
+
+      var isEmpty = state.refs.length === 0;
+      dropzone.classList.toggle("empty", isEmpty);
+      hint.style.display = isEmpty ? "flex" : "none";
+      grid.style.display = isEmpty ? "none" : "grid";
+
+      refCountLabel.textContent = "登録数: " + state.refs.length + " / " + MAX_REF_IMAGES + "枚";
+    }
+  })();
+
+  // ---- 結果表示 ----
+  function resetResult() {
+    resultPanel.className = "result-panel";
+    resultContent.innerHTML =
+      '<p class="result-placeholder">左に判定したい画像、右に基準となる部品の画像（1枚以上）を入れてから「判定する」ボタンを押してください。</p>';
+  }
+
+  function showLoading() {
+    resultPanel.className = "result-panel";
+    resultContent.innerHTML =
+      '<div><div class="spinner"></div><p class="result-placeholder">判定中です…</p></div>';
+  }
+
+  function showError(message) {
+    resultPanel.className = "result-panel";
+    resultContent.innerHTML = '<p class="result-error">⚠ ' + escapeHtml(message) + "</p>";
+  }
+
+  function showJudgement(isMatch, confidence, reason) {
+    resultPanel.className = "result-panel " + (isMatch ? "is-match" : "not-match");
+    var headline = isMatch ? "✅ 該当部品です" : "🚫 該当部品ではありません";
+    var headlineClass = isMatch ? "is-match" : "not-match";
+    var confLabel = confidence ? "確信度: " + escapeHtml(confidence) : "";
+    resultContent.innerHTML =
+      '<div>' +
+      '<p class="result-headline ' + headlineClass + '">' + headline + "</p>" +
+      (confLabel ? '<p class="result-sub">' + confLabel + "</p>" : "") +
+      (reason ? '<p class="result-reason">' + escapeHtml(reason) + "</p>" : "") +
+      "</div>";
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function updateButtonState() {
+    var hasKey = apiKeyInput.value.trim().length > 0;
+    var hasTarget = !!state.target;
+    var hasRefs = state.refs.length > 0;
+    judgeBtn.disabled = !(hasKey && hasTarget && hasRefs);
+  }
+
+  // ---- 判定実行 ----
+  judgeBtn.addEventListener("click", function () {
+    var apiKey = apiKeyInput.value.trim();
+    if (!apiKey || !state.target || state.refs.length === 0) {
+      updateButtonState();
+      return;
+    }
+
+    judgeBtn.disabled = true;
+    showLoading();
+
+    var content = [
+      {
+        type: "text",
+        text: "以下は「該当部品」の基準画像です（全" + state.refs.length + "枚）。この部品の特徴（形状・色・刻印・傷の有無など）を基準として覚えてください。"
+      }
+    ];
+
+    state.refs.forEach(function (ref, i) {
+      content.push({ type: "text", text: "基準画像 " + (i + 1) + "/" + state.refs.length + ":" });
+      content.push({
+        type: "image",
+        source: { type: "base64", media_type: ref.mimeType, data: ref.base64 }
+      });
+    });
+
+    content.push({ type: "text", text: "判定対象の画像:" });
+    content.push({
+      type: "image",
+      source: { type: "base64", media_type: state.target.mimeType, data: state.target.base64 }
+    });
+
+    content.push({
+      type: "text",
+      text:
+        "上記の基準画像群を「該当部品」の定義として、判定対象の画像がその該当部品と一致するかどうかを判定してください。" +
+        "他の文章は一切含めず、次のJSON形式のみで日本語で回答してください。\n" +
+        '{"is_match": true または false, "confidence": "高" または "中" または "低", "reason": "100文字程度の判定理由"}'
+    });
+
+    var body = {
+      model: MODEL,
+      max_tokens: 400,
+      messages: [{ role: "user", content: content }]
+    };
+
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify(body)
+    })
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) {
+            var msg = (data && data.error && data.error.message) || ("APIエラー（HTTP " + res.status + "）");
+            if (res.status === 401) {
+              msg = "APIキーが正しくありません。入力内容を確認してください。";
+            } else if (res.status === 429) {
+              msg = "リクエストが多すぎます。しばらく待ってから再度お試しください。";
+            }
+            throw new Error(msg);
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        var text = "";
+        if (data && data.content && data.content.length > 0) {
+          for (var i = 0; i < data.content.length; i++) {
+            if (data.content[i].type === "text") text += data.content[i].text;
+          }
+        }
+        if (!text) throw new Error("応答からテキストを取得できませんでした。");
+
+        var parsed = tryParseJudgement(text);
+        if (parsed) {
+          showJudgement(parsed.is_match, parsed.confidence, parsed.reason);
+        } else {
+          resultPanel.className = "result-panel";
+          resultContent.innerHTML = '<p class="result-reason">' + escapeHtml(text.trim()) + "</p>";
+        }
+      })
+      .catch(function (err) {
+        showError(err.message || "通信中にエラーが発生しました。ネットワーク環境をご確認ください。");
+      })
+      .finally(function () {
+        updateButtonState();
+      });
+  });
+
+  function tryParseJudgement(text) {
+    try {
+      var cleaned = text.trim();
+      var fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) cleaned = fenceMatch[1].trim();
+      var jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (jsonMatch) cleaned = jsonMatch[0];
+      var obj = JSON.parse(cleaned);
+      if (typeof obj.is_match === "boolean") return obj;
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 初期状態
+  updateButtonState();
+})();
+</script>
+</body>
+</html>
